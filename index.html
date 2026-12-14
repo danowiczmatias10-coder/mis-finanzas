@@ -231,12 +231,12 @@ function applyDocs(){const c=docs.get('config');
   if(c){const migrate=!c.v||c.v<2;cfg={accounts:(c.accounts||[]).map((a,i)=>({color:PAL[(11+i)%PAL.length],...a})),cats:(!migrate&&c.cats&&c.cats.length)?c.cats:defCats(),rules:migrate?{}:(c.rules||{}),tags:c.tags||[],budgets:c.budgets||[],names:c.names||{},mp:c.mp||null}}
   else cfg={accounts:[],cats:defCats(),rules:{},tags:[],budgets:[],names:{},mp:null};
   txs=[];for(const [id,v] of docs)if(v&&v.kind==='tx')txs.push({...v,id,dt:v.dt||((v.date||today())+'T12:00')});
-  txs.sort((a,b)=>b.dt.localeCompare(a.dt)||(b.ts||0)-(a.ts||0));render();if(!MPS.auto&&loaded&&!LOCAL&&cfg.mp&&cfg.mp.on){MPS.auto=true;setTimeout(()=>syncMP(false),900)}}
+  txs.sort((a,b)=>b.dt.localeCompare(a.dt)||(b.ts||0)-(a.ts||0));render();if(ADD&&loaded&&activeAccs().length&&!R){const c=ADD;ADD=null;try{const u=new URL(location.href);u.searchParams.delete('add');u.searchParams.delete('cat');history.replaceState(null,'',u)}catch(e){}openRec(null);if(c!=='1'&&catById(c)&&catById(c).t!=='i'){R.cat=c;drawRec()}}if(!MPS.auto&&loaded&&!LOCAL&&cfg.mp&&cfg.mp.on){MPS.auto=true;setTimeout(()=>syncMP(false),900)}}
 const q={};
 async function withRetry(fn){try{return await fn()}catch(e){if(e&&(e.code==='unavailable'||e.code==='resource_exhausted')){await new Promise(r=>setTimeout(r,1500+Math.random()*1000));return fn()}throw e}}
 function chain(id,fn){const p=(q[id]||Promise.resolve()).then(()=>withRetry(fn)).catch(e=>{toast('No se pudo guardar ('+(e&&e.code||'error')+')');throw e});q[id]=p.catch(()=>{});return p}
 function saveLocal(){try{localStorage.setItem(LKEY,JSON.stringify([...docs]))}catch(e){}}
-const QS=new URLSearchParams(location.search);let API=null;
+const QS=new URLSearchParams(location.search);let API=null;let ADD=QS.get('add')?(QS.get('cat')||'1'):null;
 try{const a=QS.get('api'),k=QS.get('k');if(a&&k&&/^https:\/\/script\.google(usercontent)?\.com\//.test(a)){API={url:a,k};localStorage.setItem('mf-api',JSON.stringify(API))}else if(!window.claude){const x=JSON.parse(localStorage.getItem('mf-api')||'null');if(x&&x.url&&x.k)API=x}}catch(e){}
 let queue=[];try{queue=JSON.parse(localStorage.getItem('mf-queue')||'[]')}catch(e){}
 const saveQ=()=>{try{localStorage.setItem('mf-queue',JSON.stringify(queue))}catch(e){}};
@@ -494,11 +494,10 @@ function openTag(id){const t=cfg.tags.find(x=>x.id===id);const p=sheet(t?'Editar
 function copyText(t,msg){navigator.clipboard.writeText(t).then(()=>toast(msg),()=>{const p=sheet('Copiá este texto','<div class="fld imp"><textarea style="min-height:50vh" readonly></textarea></div>');$('textarea',p).value=t;$('textarea',p).select()})}
 function openBackup(){sheet('Copia de seguridad',`<div class="help"><p><b>Copiar:</b> guarda en el portapapeles todos tus datos (cuentas, categorías, registros). Sirve para pasarlos de una versión de la app a otra.</p></div><button class="save ok" data-a="bcopy">Copiar todos mis datos</button><div class="fld imp"><span>Restaurar: pegá acá una copia</span><textarea id="btxt" placeholder="Pegá la copia completa"></textarea></div><button class="save" data-a="brest">Restaurar esta copia</button>`)}
 function widgetScript(){const app=location.origin+location.pathname+(API?'?api='+encodeURIComponent(API.url)+'&k='+encodeURIComponent(API.k):'');return `// Mis Finanzas — widget para cargar gastos (Scriptable)
-// Tocá una categoría del widget, poné el monto y elegí Mercado Pago o Efectivo.
+// Tocar el widget abre tu app directo en "agregar gasto".
 const API = ${JSON.stringify(API?API.url:'')};
 const KEY = ${JSON.stringify(API?API.k:'')};
 const APP = ${JSON.stringify(app)};
-const NOMBRE = Script.name();
 const fm = FileManager.local(), cache = fm.joinPath(fm.documentsDirectory(), "mis-finanzas-widget.json");
 async function datos() {
   let d = null;
@@ -507,7 +506,7 @@ async function datos() {
   return d;
 }
 const plata = n => (n < 0 ? "-" : "") + "$ " + Math.round(Math.abs(n || 0)).toString().replace(/\\B(?=(\\d{3})+(?!\\d))/g, ".");
-const abrir = q => "scriptable:///run/" + encodeURIComponent(NOMBRE) + "?" + q;
+const abrir = cat => APP + (APP.indexOf("?") >= 0 ? "&" : "?") + "add=1" + (cat ? "&cat=" + encodeURIComponent(cat) : "");
 const SIMB = { taxi: "car.fill", train: "tram.fill", bus: "bus.fill", plane: "airplane", cart: "cart.fill", apple: "fork.knife", dome: "fork.knife", utensils: "fork.knife", wine: "cup.and.saucer.fill", bike: "bicycle", candy: "bag.fill", party: "party.popper.fill", dumbbell: "dumbbell.fill", heart: "heart.fill", grad: "graduationcap.fill", scissors: "scissors", tv: "tv.fill" };
 function simbolo(n) { let s = null; try { s = SFSymbol.named(SIMB[n] || "tag.fill"); } catch (e) {} if (!s || !s.image) s = SFSymbol.named("tag.fill"); return s; }
 const gris = new Color("#8e8e93"), rojo = new Color("#f2453d"), azul = new Color("#3a82f7"), boton = new Color("#1c1c1e");
@@ -518,7 +517,7 @@ async function widget(d) {
   const W = new ListWidget(); W.backgroundColor = new Color("#000000"); W.setPadding(12, 14, 12, 14);
   W.refreshAfterDate = new Date(Date.now() + 15 * 60 * 1000);
   if (fam === "small") {
-    W.url = abrir("cat=menu"); W.setPadding(14, 14, 14, 14);
+    W.url = abrir(""); W.setPadding(14, 14, 14, 14);
     const t = W.addStack(); t.centerAlignContent(); txt(t, "Finanzas", 13, gris, true); t.addSpacer();
     W.addSpacer();
     const fila = W.addStack(); fila.addSpacer();
@@ -542,7 +541,7 @@ async function widget(d) {
     for (let f = 0; f < filas; f++) {
       const fila = W.addStack(); fila.spacing = 6;
       items.slice(f * porFila, f * porFila + porFila).forEach(it => {
-        const b = fila.addStack(); b.backgroundColor = it.id === "menu" ? azul : boton; b.cornerRadius = 12; b.setPadding(8, 8, 8, 8); b.centerAlignContent(); b.url = abrir("cat=" + encodeURIComponent(it.id));
+        const b = fila.addStack(); b.backgroundColor = it.id === "menu" ? azul : boton; b.cornerRadius = 12; b.setPadding(8, 8, 8, 8); b.centerAlignContent(); b.url = abrir(it.id === "menu" ? "" : it.id);
         if (it.id === "menu") txt(b, "+", 15, Color.white(), true); else { const im = b.addImage(simbolo(it.icono).image); im.imageSize = new Size(14, 14); im.tintColor = Color.white(); }
         b.addSpacer(5); txt(b, it.nombre, 12, Color.white(), true); b.addSpacer();
       });
@@ -558,41 +557,13 @@ async function widget(d) {
   return W;
 }
 
-async function cargar(catId) {
-  const d = await datos();
-  const todas = ((d && d.categorias) || []).concat((d && d.rapidos) || []);
-  let cat = todas.find(c => c.id === catId);
-  if (!cat) {
-    const m = new Alert(); m.title = "¿En qué gastaste?";
-    const lista = ((d && d.rapidos) || []).concat(((d && d.categorias) || []).filter(c => !((d && d.rapidos) || []).some(r => r.id === c.id)));
-    lista.forEach(c => m.addAction(c.nombre + (c.grupo ? "  ·  " + c.grupo : "")));
-    m.addAction("No sé / después lo veo"); m.addCancelAction("Cancelar");
-    const i = await m.presentSheet(); if (i < 0) return;
-    cat = lista[i] || null;
-  }
-  const a = new Alert(); a.title = cat ? cat.nombre : "Gasto"; a.message = "¿Cuánto gastaste?";
-  const tf = a.addTextField("Monto", ""); tf.setDecimalPadKeyboard();
-  a.addTextField("¿A quién o dónde? (opcional)", "");
-  a.addAction("Mercado Pago"); a.addAction("Efectivo"); a.addCancelAction("Cancelar");
-  const r = await a.presentAlert(); if (r < 0) return;
-  const monto = a.textFieldValue(0), quien = a.textFieldValue(1);
-  let res;
-  try {
-    const q = new Request(API); q.method = "POST"; q.headers = { "Content-Type": "text/plain" };
-    q.body = JSON.stringify({ k: KEY, rapido: { monto: monto, quien: quien, cat: cat ? cat.id : "", medio: r === 0 ? "mp" : "efectivo" } });
-    res = await q.loadJSON();
-  } catch (e) { res = { ok: false, mensaje: "No hay conexión. Probá de nuevo en un rato." }; }
-  const o = new Alert(); o.title = res && res.ok ? "Listo ✓" : "No se guardó"; o.message = (res && (res.mensaje || res.error)) || "Algo falló."; o.addAction("OK"); await o.presentAlert();
-}
 
-const p = args.queryParameters || {};
 if (config.runsInWidget) Script.setWidget(await widget(await datos()));
-else if (p.cat) await cargar(p.cat === "menu" ? "" : p.cat);
-else { const w = await widget(await datos()); await w.presentMedium(); }
+else { const w = await widget(await datos()); await w.presentSmall(); }
 Script.complete();
 `}
 function openWidget(){if(!API){sheet('Widget',`<div class="help"><p>El widget lee tus datos desde tu planilla de Google, así que funciona con la versión de la app que abriste desde tu link de GitHub (Finanzas → Ver el link de mi app).</p><p>Abrí esa versión y volvé a esta opción.</p></div>`);return}
-  sheet('Widget para cargar gastos',`<div class="help"><p>Tocás el widget, elegís la categoría, ponés el monto y si fue con <b>Mercado Pago</b> o <b>Efectivo</b>. Listo.</p><ol><li>Tocá <b>Copiar script del widget</b>.</li><li>Abrí <b>Scriptable</b>. Si ya tenías el script "Finanzas", abrilo, borrá todo y pegá. Si no, tocá <b>+</b>, pegá y llamalo "Finanzas" arriba. Tocá Listo.</li><li>En la pantalla de inicio mantené apretado un espacio vacío → <b>Editar → Agregar widget</b> → <b>Scriptable</b> → elegí el tamaño: el <b>chico</b> es un botón grande de <b>+ Agregar gasto</b>; el <b>mediano</b> trae botones por categoría → Agregar.</li><li>Mantené apretado el widget → <b>Editar widget</b> → en <b>Script</b> elegí "Finanzas".</li></ol><p>Si ya tenías el widget puesto, alcanza con el paso 2.</p></div><button class="save ok" data-a="wcopy">Copiar script del widget</button>`)}
+  sheet('Widget para cargar gastos',`<div class="help"><p>Tocás el widget y se abre la app directo en <b>agregar gasto</b>. En el mediano, cada botón ya trae la categoría puesta.</p><ol><li>Tocá <b>Copiar script del widget</b>.</li><li>Abrí <b>Scriptable</b>. Si ya tenías el script "Finanzas", abrilo, borrá todo y pegá. Si no, tocá <b>+</b>, pegá y llamalo "Finanzas" arriba. Tocá Listo.</li><li>En la pantalla de inicio mantené apretado un espacio vacío → <b>Editar → Agregar widget</b> → <b>Scriptable</b> → elegí el tamaño: el <b>chico</b> es un botón grande de <b>+ Agregar gasto</b>; el <b>mediano</b> trae botones por categoría → Agregar.</li><li>Mantené apretado el widget → <b>Editar widget</b> → en <b>Script</b> elegí "Finanzas".</li></ol><p>Si ya tenías el widget puesto, alcanza con el paso 2.</p></div><button class="save ok" data-a="wcopy">Copiar script del widget</button>`)}
 function openAtajos(){if(!API){sheet('Atajos del iPhone',`<div class="help"><p>Los atajos le mandan los gastos a tu planilla de Google, así que se configuran desde tu versión propia de la app (la que abriste con tu link de GitHub).</p></div>`);return}
   sheet('Atajos del iPhone',`<div class="help"><p>En los atajos vas a necesitar dos datos. Copialos de acá cuando el paso a paso lo pida:</p></div><div class="btnrow"><button class="save ok" data-a="curl">Copiar dirección</button><button class="save ok" data-a="ckey">Copiar clave</button></div><div class="help"><p><b>Gasto rápido:</b> te pide monto y a quién, y lo guarda solo.</p><p><b>Guardar comprobante:</b> desde "Compartir comprobante" en Mercado Pago, lee el monto y a quién le pagaste.</p><p><b>Automatización:</b> al cerrar Mercado Pago te pregunta si pagaste algo.</p><p>Lo que guardes así aparece en la app la próxima vez que la abras. Si la categoría no es obvia, queda en Para revisar.</p></div>`)}
 function openInstall(){sheet('Tenerla en el iPhone',API?`<div class="help"><p>Ya estás usando tu versión propia: los datos viven en tu planilla de Google y la app no depende de Claude.</p><p>Si todavía no la agregaste: en <b>Safari</b> tocá <b>Compartir → Agregar a inicio</b> y poné "Finanzas".</p><p>Para el widget, andá a <b>Más → Widget para la pantalla de inicio</b>.</p></div>`:`<div class="help"><p>Esta es la versión que vive en Claude. Para tener tu app propia (sin depender de Claude) y el widget, seguí el paso a paso: GitHub + tu planilla de Google.</p><p>Antes de pasarte, usá <b>Más → Copia de seguridad → Copiar todos mis datos</b> y después restaurala en la app nueva.</p></div>`)}
