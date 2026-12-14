@@ -315,7 +315,7 @@ function vPanel(){
   const series=days.map(d=>totalOf(balances(d),'ARS'));
   const cm=today().slice(0,7),top=byParent(cm,'gasto','ARS'),gt=top.reduce((s,x)=>s+x[1],0);
   return `<div class="top"><button class="cbtn" data-go="planificacion" aria-label="Para revisar">${ico('bell',24)}${pend?`<span class="bd">${pend}</span>`:''}</button><button class="cbtn" data-go="mas" aria-label="Ajustes">${ico('gear',24)}</button></div><h1 class="big">Panel</h1>
-  <div class="tiles">${activeAccs().map(a=>`<button class="tile" data-acc="${esc(a.id)}"><span class="sq" style="background:${esc(a.color)}">${ico(accIcon(a),22)}</span><small>${esc(a.name)}</small><b>${esc(sMoney(b[a.id]||0,a.cur||'ARS'))}</b></button>`).join('')}<button class="tile add" data-a="newacc"><span class="pl">${ico('plus',28,2.6)}</span>Agregar cuenta</button></div>
+  <div class="tiles">${activeAccs().map(a=>`<button class="tile" data-acc="${esc(a.id)}"><span class="sq" style="background:${esc(a.color)}">${ico(accIcon(a),22)}</span><small>${esc(a.name)}</small><b>${esc(sMoney(b[a.id]||0,a.cur||'ARS'))}</b></button>`).join('')}<button class="tile add" data-a="newacc"><span class="pl">${ico('plus',28,2.6)}</span>Agregar cuenta</button></div>${payCard()}
   <section class="card"><h2>Tendencia del saldo</h2><div class="k">Hoy</div><div class="kv">${esc(sMoney(series[29],'ARS'))}</div><div class="fig" id="g1"><svg></svg></div><div class="lgd"><span><i style="background:var(--blue)"></i>Tendencia del saldo</span></div><button class="more" data-go="est-saldo">Mostrar más</button></section>
   <section class="card"><h2>Gastos principales</h2><div class="k">Este mes</div>${top.length?`<div style="display:grid;grid-template-columns:150px 1fr;gap:16px;align-items:center;margin-top:10px"><div class="fig" id="g2" style="min-height:150px"><svg></svg></div><div>${top.slice(0,5).map(([id,v])=>{const c=catById(id);return `<div style="margin:6px 0"><div style="display:flex;justify-content:space-between;gap:8px;font-size:15px"><span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(c?c.name:'Sin categoría')}</span><span class="neg" style="white-space:nowrap">${Math.round(v/gt*100)}%</span></div><div class="cbar"><i style="width:${(v/top[0][1]*100).toFixed(1)}%;background:${esc(cColor(c))}"></i></div></div>`}).join('')}</div></div>`:'<p class="empty">Sin gastos este mes.</p>'}<button class="more" data-a="gomonth" data-r="est-gastos">Mostrar más</button></section>
   <section class="card" style="padding-left:0;padding-right:0"><h2 style="padding:0 20px">Últimos registros</h2><div style="border-top:1px solid var(--line)">${txs.length?txs.slice(0,5).map(t=>txRow(t)).join(''):'<p class="empty">Tocá el botón + para cargar tu primer registro.</p>'}</div><button class="more" style="padding-right:20px" data-go="registros">Mostrar más</button></section>`;
@@ -493,59 +493,97 @@ function openBudget(id){const bu=cfg.budgets.find(x=>x.id===id);const p=sheet(bu
 function openTag(id){const t=cfg.tags.find(x=>x.id===id);const p=sheet(t?'Editar etiqueta':'Nueva etiqueta',`<div class="fld"><span>Nombre</span><input id="tn" value="${t?esc(t.name):''}"></div><div class="sw" id="tsw">${PAL.map(c=>`<button data-col="${c}" style="background:${c}" aria-label="Color" aria-pressed="${t?c===t.color:c===PAL[13]}"></button>`).join('')}</div><button class="save ok" data-a="tsave">Guardar</button>${t?'<button class="del" data-a="tdel">Eliminar etiqueta</button>':''}`);p.dataset.id=id||'';p.dataset.col=t?t.color:PAL[13];$$('#tsw button',p).forEach(x=>x.onclick=()=>{p.dataset.col=x.dataset.col;$$('#tsw button',p).forEach(y=>y.setAttribute('aria-pressed',y===x))})}
 function copyText(t,msg){navigator.clipboard.writeText(t).then(()=>toast(msg),()=>{const p=sheet('Copiá este texto','<div class="fld imp"><textarea style="min-height:50vh" readonly></textarea></div>');$('textarea',p).value=t;$('textarea',p).select()})}
 function openBackup(){sheet('Copia de seguridad',`<div class="help"><p><b>Copiar:</b> guarda en el portapapeles todos tus datos (cuentas, categorías, registros). Sirve para pasarlos de una versión de la app a otra.</p></div><button class="save ok" data-a="bcopy">Copiar todos mis datos</button><div class="fld imp"><span>Restaurar: pegá acá una copia</span><textarea id="btxt" placeholder="Pegá la copia completa"></textarea></div><button class="save" data-a="brest">Restaurar esta copia</button>`)}
-function widgetScript(){const app=location.origin+location.pathname+(API?'?api='+encodeURIComponent(API.url)+'&k='+encodeURIComponent(API.k):'');return `// Mis Finanzas — widget para Scriptable
-// Tocar el widget abre tu app.
+function widgetScript(){const app=location.origin+location.pathname+(API?'?api='+encodeURIComponent(API.url)+'&k='+encodeURIComponent(API.k):'');return `// Mis Finanzas — widget para cargar gastos (Scriptable)
+// Tocá una categoría del widget, poné el monto y elegí Mercado Pago o Efectivo.
 const API = ${JSON.stringify(API?API.url:'')};
 const KEY = ${JSON.stringify(API?API.k:'')};
 const APP = ${JSON.stringify(app)};
-const ATAJO = "shortcuts://run-shortcut?name=" + encodeURIComponent("Gasto rápido");
+const NOMBRE = Script.name();
 const fm = FileManager.local(), cache = fm.joinPath(fm.documentsDirectory(), "mis-finanzas-widget.json");
-let d = null;
-try { d = await new Request(API + "?op=widget&k=" + encodeURIComponent(KEY)).loadJSON(); if (d && d.error) d = null; if (d) fm.writeString(cache, JSON.stringify(d)); } catch (e) {}
-if (!d && fm.fileExists(cache)) d = JSON.parse(fm.readString(cache));
-const fam = config.widgetFamily || "medium";
-const plata = (n, c) => { const s = Math.round(Math.abs(n)).toString().replace(/\\B(?=(\\d{3})+(?!\\d))/g, "."); return (n < 0 ? "-" : "") + (c === "USD" ? "US$ " : "$ ") + s; };
-const W = new ListWidget(); W.backgroundColor = new Color("#000000"); W.url = APP; W.setPadding(14, 16, 14, 16);
-W.refreshAfterDate = new Date(Date.now() + 15 * 60 * 1000);
-const gris = new Color("#8e8e93"), rojo = new Color("#f2453d"), verde = new Color("#4cd07d"), azul = new Color("#3a82f7");
+async function datos() {
+  let d = null;
+  try { d = await new Request(API + "?op=widget&k=" + encodeURIComponent(KEY)).loadJSON(); if (d && d.error) d = null; if (d) fm.writeString(cache, JSON.stringify(d)); } catch (e) {}
+  if (!d && fm.fileExists(cache)) d = JSON.parse(fm.readString(cache));
+  return d;
+}
+const plata = n => (n < 0 ? "-" : "") + "$ " + Math.round(Math.abs(n || 0)).toString().replace(/\\B(?=(\\d{3})+(?!\\d))/g, ".");
+const abrir = q => "scriptable:///run/" + encodeURIComponent(NOMBRE) + "?" + q;
+const SIMB = { taxi: "car.fill", train: "tram.fill", bus: "bus.fill", plane: "airplane", cart: "cart.fill", apple: "fork.knife", dome: "fork.knife", utensils: "fork.knife", wine: "cup.and.saucer.fill", bike: "bicycle", candy: "bag.fill", party: "party.popper.fill", dumbbell: "dumbbell.fill", heart: "heart.fill", grad: "graduationcap.fill", scissors: "scissors", tv: "tv.fill" };
+function simbolo(n) { let s = null; try { s = SFSymbol.named(SIMB[n] || "tag.fill"); } catch (e) {} if (!s || !s.image) s = SFSymbol.named("tag.fill"); return s; }
+const gris = new Color("#8e8e93"), rojo = new Color("#f2453d"), azul = new Color("#3a82f7"), boton = new Color("#1c1c1e");
 function txt(st, t, size, color, bold) { const x = st.addText(t); x.font = bold ? Font.boldSystemFont(size) : Font.systemFont(size); x.textColor = color || Color.white(); x.lineLimit = 1; x.minimumScaleFactor = 0.5; return x; }
-if (!d) { txt(W, "Mis Finanzas", 13, gris, true); W.addSpacer(6); txt(W, "Sin datos todavía", 15); }
-else {
-  const izq = fam === "small" ? W : null;
-  const fila = izq ? null : W.addStack();
-  const col = izq || fila.addStack(); if (!izq) col.layoutVertically();
-  txt(col, "TENÉS EN TOTAL", 11, gris, true); col.addSpacer(2);
-  txt(col, plata(d.total.ARS || 0), fam === "small" ? 24 : 28, Color.white(), true);
-  if (d.total.USD != null) txt(col, plata(d.total.USD, "USD"), 13, gris, true);
-  col.addSpacer(6);
-  txt(col, "Gastos de " + d.mes, 11, gris); txt(col, plata(-(d.gastoMes || 0)), 15, rojo, true);
-  if (fam !== "small" && d.gastoMesAnteriorMismoDia) { const p = Math.round(((d.gastoMes || 0) - d.gastoMesAnteriorMismoDia) / d.gastoMesAnteriorMismoDia * 100); txt(col, (p > 0 ? p + "% más" : Math.abs(p) + "% menos") + " que el mes pasado", 10, p > 0 ? rojo : verde); }
-  if (d.pendientes) { col.addSpacer(4); txt(col, d.pendientes + " para revisar", 11, new Color("#ff9f0a"), true); }
-  if (!izq) {
-    fila.addSpacer();
-    const der = fila.addStack(); der.layoutVertically();
-    d.cuentas.slice(0, fam === "large" ? 6 : 3).forEach(a => { const r = der.addStack(); r.centerAlignContent(); const p = r.addText("● "); p.font = Font.systemFont(10); p.textColor = new Color(a.color || "#3a82f7"); txt(r, a.nombre, 12, gris); r.addSpacer(6); txt(r, plata(a.saldo, a.moneda), 12, Color.white(), true); der.addSpacer(4); });
-    der.addSpacer();
-    const b = der.addStack(); b.url = ATAJO; b.backgroundColor = azul; b.cornerRadius = 12; b.setPadding(5, 12, 5, 12); txt(b, "+ Gasto", 13, Color.white(), true);
-  }
-  if (fam === "large" && (d.presupuestos || []).length) {
-    W.addSpacer(10); txt(W, "PRESUPUESTOS", 11, gris, true); W.addSpacer(4);
-    d.presupuestos.slice(0, 3).forEach(p => { const r = W.addStack(); r.centerAlignContent(); txt(r, p.nombre, 12, gris); r.addSpacer(); txt(r, plata(p.gastado) + " / " + plata(p.tope), 12, p.gastado > p.tope ? rojo : Color.white(), true); W.addSpacer(3);
-      const bar = W.addStack(); bar.size = new Size(300, 6); bar.backgroundColor = new Color("#2c2c2e"); bar.cornerRadius = 3; const pct = Math.min(1, p.tope ? p.gastado / p.tope : 0);
-      if (pct > 0) { const f = bar.addStack(); f.size = new Size(Math.max(6, 300 * pct), 6); f.backgroundColor = pct >= 1 ? rojo : pct >= 0.8 ? new Color("#ff9f0a") : verde; f.cornerRadius = 3; } bar.addSpacer(); W.addSpacer(6); });
-  }
-  if (fam === "large") {
-    W.addSpacer(12); txt(W, "ÚLTIMOS REGISTROS", 11, gris, true); W.addSpacer(4);
-    (d.ultimos || []).slice(0, 5).forEach(u => { const r = W.addStack(); r.centerAlignContent(); const p = r.addText("● "); p.font = Font.systemFont(10); p.textColor = new Color(u.color || "#636366"); txt(r, u.cat + (u.quien ? " · " + u.quien : ""), 13); r.addSpacer(); txt(r, (u.tipo === "gasto" ? "-" : "") + plata(u.monto, u.moneda), 13, u.tipo === "gasto" ? rojo : u.tipo === "ingreso" ? verde : Color.white(), true); W.addSpacer(4); });
+
+async function widget(d) {
+  const fam = config.widgetFamily || "medium";
+  const W = new ListWidget(); W.backgroundColor = new Color("#000000"); W.setPadding(12, 14, 12, 14);
+  W.refreshAfterDate = new Date(Date.now() + 15 * 60 * 1000);
+  const top = W.addStack(); top.centerAlignContent();
+  const l = top.addStack(); l.layoutVertically(); l.url = APP;
+  txt(l, "HOY GASTASTE", 10, gris, true); txt(l, d ? plata(d.hoy) : "—", fam === "small" ? 22 : 20, Color.white(), true);
+  top.addSpacer();
+  if (d && fam !== "small") { const r = top.addStack(); r.layoutVertically(); r.url = APP; txt(r, (d.mes || "Mes").toUpperCase(), 10, gris, true); txt(r, plata(d.gastoMes), 14, rojo, true); }
+  W.addSpacer(8);
+  if (fam === "small") {
+    W.url = abrir("cat=menu");
+    const b = W.addStack(); b.backgroundColor = azul; b.cornerRadius = 14; b.setPadding(10, 10, 10, 10); b.addSpacer();
+    txt(b, "+ Gasto", 17, Color.white(), true); b.addSpacer();
+  } else {
+    const items = ((d && d.rapidos) || []).slice(0, 5).concat([{ id: "menu", nombre: "Otro", icono: "" }]);
+    const filas = fam === "large" ? 3 : 2, porFila = fam === "large" ? 2 : 3;
+    for (let f = 0; f < filas; f++) {
+      const fila = W.addStack(); fila.spacing = 6;
+      items.slice(f * porFila, f * porFila + porFila).forEach(it => {
+        const b = fila.addStack(); b.backgroundColor = it.id === "menu" ? azul : boton; b.cornerRadius = 12; b.setPadding(8, 8, 8, 8); b.centerAlignContent(); b.url = abrir("cat=" + encodeURIComponent(it.id));
+        if (it.id === "menu") txt(b, "+", 15, Color.white(), true); else { const im = b.addImage(simbolo(it.icono).image); im.imageSize = new Size(14, 14); im.tintColor = Color.white(); }
+        b.addSpacer(5); txt(b, it.nombre, 12, Color.white(), true); b.addSpacer();
+      });
+      if (f < filas - 1) W.addSpacer(6);
+    }
+    if (fam === "large" && d && (d.ultimos || []).length) {
+      W.addSpacer(12); txt(W, "ÚLTIMOS", 10, gris, true); W.addSpacer(4);
+      d.ultimos.slice(0, 4).forEach(u => { const r = W.addStack(); txt(r, u.cat + (u.quien ? " · " + u.quien : ""), 12); r.addSpacer(); txt(r, (u.tipo === "gasto" ? "-" : "") + plata(u.monto), 12, u.tipo === "gasto" ? rojo : Color.white(), true); W.addSpacer(3); });
+    }
   }
   W.addSpacer();
-  const h = new Date(d.updated); txt(W, "Actualizado " + ("0" + h.getHours()).slice(-2) + ":" + ("0" + h.getMinutes()).slice(-2), 9, gris);
+  if (d && d.pendientes && fam !== "small") txt(W, d.pendientes + " para revisar en la app", 10, new Color("#ff9f0a"), true);
+  return W;
 }
-if (config.runsInWidget) Script.setWidget(W); else if (fam === "small") await W.presentSmall(); else if (fam === "large") await W.presentLarge(); else await W.presentMedium();
+
+async function cargar(catId) {
+  const d = await datos();
+  const todas = ((d && d.categorias) || []).concat((d && d.rapidos) || []);
+  let cat = todas.find(c => c.id === catId);
+  if (!cat) {
+    const m = new Alert(); m.title = "¿En qué gastaste?";
+    const lista = ((d && d.rapidos) || []).concat(((d && d.categorias) || []).filter(c => !((d && d.rapidos) || []).some(r => r.id === c.id)));
+    lista.forEach(c => m.addAction(c.nombre + (c.grupo ? "  ·  " + c.grupo : "")));
+    m.addAction("No sé / después lo veo"); m.addCancelAction("Cancelar");
+    const i = await m.presentSheet(); if (i < 0) return;
+    cat = lista[i] || null;
+  }
+  const a = new Alert(); a.title = cat ? cat.nombre : "Gasto"; a.message = "¿Cuánto gastaste?";
+  const tf = a.addTextField("Monto", ""); tf.setDecimalPadKeyboard();
+  a.addTextField("¿A quién o dónde? (opcional)", "");
+  a.addAction("Mercado Pago"); a.addAction("Efectivo"); a.addCancelAction("Cancelar");
+  const r = await a.presentAlert(); if (r < 0) return;
+  const monto = a.textFieldValue(0), quien = a.textFieldValue(1);
+  let res;
+  try {
+    const q = new Request(API); q.method = "POST"; q.headers = { "Content-Type": "text/plain" };
+    q.body = JSON.stringify({ k: KEY, rapido: { monto: monto, quien: quien, cat: cat ? cat.id : "", medio: r === 0 ? "mp" : "efectivo" } });
+    res = await q.loadJSON();
+  } catch (e) { res = { ok: false, mensaje: "No hay conexión. Probá de nuevo en un rato." }; }
+  const o = new Alert(); o.title = res && res.ok ? "Listo ✓" : "No se guardó"; o.message = (res && (res.mensaje || res.error)) || "Algo falló."; o.addAction("OK"); await o.presentAlert();
+}
+
+const p = args.queryParameters || {};
+if (config.runsInWidget) Script.setWidget(await widget(await datos()));
+else if (p.cat) await cargar(p.cat === "menu" ? "" : p.cat);
+else { const w = await widget(await datos()); await w.presentMedium(); }
 Script.complete();
 `}
 function openWidget(){if(!API){sheet('Widget',`<div class="help"><p>El widget lee tus datos desde tu planilla de Google, así que funciona con la versión de la app que abriste desde tu link de GitHub (Finanzas → Ver el link de mi app).</p><p>Abrí esa versión y volvé a esta opción.</p></div>`);return}
-  sheet('Widget para la pantalla de inicio',`<div class="help"><ol><li>Tocá <b>Copiar script del widget</b>.</li><li>Abrí <b>Scriptable</b>, tocá <b>+</b>, pegá y poné de nombre "Finanzas" arriba. Tocá Listo.</li><li>Andá a la pantalla de inicio, mantené apretado un espacio vacío → <b>Editar → Agregar widget</b> → buscá <b>Scriptable</b> → elegí el tamaño mediano → Agregar.</li><li>Mantené apretado el widget nuevo → <b>Editar widget</b> → en <b>Script</b> elegí "Finanzas".</li></ol><p>Se actualiza solo cada 15 minutos más o menos; tocarlo abre la app.</p></div><button class="save ok" data-a="wcopy">Copiar script del widget</button>`)}
+  sheet('Widget para cargar gastos',`<div class="help"><p>El widget muestra lo que gastaste hoy y botones con tus categorías más usadas. Tocás una, ponés el monto, elegís <b>Mercado Pago</b> o <b>Efectivo</b> y listo.</p><ol><li>Tocá <b>Copiar script del widget</b>.</li><li>Abrí <b>Scriptable</b>. Si ya tenías el script "Finanzas", abrilo, borrá todo y pegá. Si no, tocá <b>+</b>, pegá y llamalo "Finanzas" arriba. Tocá Listo.</li><li>En la pantalla de inicio mantené apretado un espacio vacío → <b>Editar → Agregar widget</b> → <b>Scriptable</b> → tamaño <b>mediano</b> → Agregar.</li><li>Mantené apretado el widget → <b>Editar widget</b> → en <b>Script</b> elegí "Finanzas".</li></ol><p>Si ya tenías el widget puesto, alcanza con el paso 2.</p></div><button class="save ok" data-a="wcopy">Copiar script del widget</button>`)}
 function openAtajos(){if(!API){sheet('Atajos del iPhone',`<div class="help"><p>Los atajos le mandan los gastos a tu planilla de Google, así que se configuran desde tu versión propia de la app (la que abriste con tu link de GitHub).</p></div>`);return}
   sheet('Atajos del iPhone',`<div class="help"><p>En los atajos vas a necesitar dos datos. Copialos de acá cuando el paso a paso lo pida:</p></div><div class="btnrow"><button class="save ok" data-a="curl">Copiar dirección</button><button class="save ok" data-a="ckey">Copiar clave</button></div><div class="help"><p><b>Gasto rápido:</b> te pide monto y a quién, y lo guarda solo.</p><p><b>Guardar comprobante:</b> desde "Compartir comprobante" en Mercado Pago, lee el monto y a quién le pagaste.</p><p><b>Automatización:</b> al cerrar Mercado Pago te pregunta si pagaste algo.</p><p>Lo que guardes así aparece en la app la próxima vez que la abras. Si la categoría no es obvia, queda en Para revisar.</p></div>`)}
 function openInstall(){sheet('Tenerla en el iPhone',API?`<div class="help"><p>Ya estás usando tu versión propia: los datos viven en tu planilla de Google y la app no depende de Claude.</p><p>Si todavía no la agregaste: en <b>Safari</b> tocá <b>Compartir → Agregar a inicio</b> y poné "Finanzas".</p><p>Para el widget, andá a <b>Más → Widget para la pantalla de inicio</b>.</p></div>`:`<div class="help"><p>Esta es la versión que vive en Claude. Para tener tu app propia (sin depender de Claude) y el widget, seguí el paso a paso: GitHub + tu planilla de Google.</p><p>Antes de pasarte, usá <b>Más → Copia de seguridad → Copiar todos mis datos</b> y después restaurala en la app nueva.</p></div>`)}
@@ -564,6 +602,11 @@ async function syncMP(manual){if(!cfg.mp||!cfg.mp.on){if(manual)openMP();return}
     }if(!data)throw {code:'empty'};MPS.updated=data.updated;MPS.avisos=data.avisos||[];MPS.last=Date.now();
     const n=await importMP(data);if(manual||n)toast(n?n+' movimiento'+(n>1?'s':'')+' nuevo'+(n>1?'s':'')+' cargado'+(n>1?'s':''):'No hay nada nuevo')}
   catch(e){MPS.err=mpErr(e);if(manual)toast(MPS.err)}finally{MPS.busy=false;render()}}
+function cashAcc(){return activeAccs().find(a=>/efectivo/i.test((a.type||'')+' '+a.name))}
+function mpAcc(){return accById(cfg.mp&&cfg.mp.acc)||activeAccs().find(a=>/mercado/i.test(a.name)&&!/ahorro/i.test(a.name))}
+function payCard(){const q=txs.filter(t=>t.askPay).slice(0,3);if(!q.length)return '';const ef=cashAcc(),mp=mpAcc();
+  return q.map(t=>{const h=(t.uber&&t.uber.inicio?t.uber.inicio:t.dt||'').slice(11,16);const d=t.date===today()?'hoy':esc(+t.date.slice(8)+' '+MES[+t.date.slice(5,7)-1]);
+  return `<section class="card ask"><h2>¿Cómo pagaste el Uber?</h2><p class="note" style="margin:4px 0 12px;padding:0">${d}${h?' a las '+esc(h):''} · ${esc(sMoney(t.amount,'ARS'))}${t.payee?' · '+esc(t.payee):''}</p><div class="btnrow" style="padding:0">${ef?`<button class="save${t.acc===ef.id?' ok':''}" data-a="upay" data-id="${esc(t.id)}" data-m="${esc(ef.id)}">Efectivo</button>`:''}${mp?`<button class="save${t.acc===mp.id?' ok':''}" data-a="upay" data-id="${esc(t.id)}" data-m="${esc(mp.id)}">Mercado Pago</button>`:''}</div></section>`}).join('')}
 async function importMP(data){const acc=cfg.mp.acc;if(!accById(acc))return 0;const since=cfg.mp.since||'';const skip=new Set(cfg.mp.skip||[]);const have=new Set(txs.map(t=>t.mpId).filter(Boolean));let n=0;
   for(const m of (data.movimientos||[])){if(!m||!m.id||!m.dt||m.dt<since||have.has(m.id)||skip.has(m.id)||!m.monto)continue;
     const type=m.monto<0?'gasto':'ingreso',amount=Math.round(Math.abs(m.monto)*100)/100;
@@ -575,6 +618,7 @@ async function importMP(data){const acc=cfg.mp.acc;if(!accById(acc))return 0;con
     const note=m.uber?('Viaje en Uber'+(m.uber.inicio?' de las '+m.uber.inicio.slice(11,16):'')):(m.rubro?String(m.rubro):'');
     const o={kind:'tx',type,amount,acc,dt:m.dt,date:m.dt.slice(0,10),cat,payee:nm||(cid?'Cuenta MP '+cid:'Mercado Pago'),note,place:'',tags:[],payType:/pos|qr/i.test(m.op||'')?'QR':'Mercado Pago (dinero en cuenta)',status:cat?'registrado':'pendiente',src:'mp',mpId:m.id,ts:Date.now()};
     if(cid)o.cid=cid;if(m.uber)o.uber=m.uber;
+    if(m.uber&&!m.op){const ef=cashAcc();if(m.uber.efectivo&&ef){o.acc=ef.id;o.payType='Efectivo'}o.askPay=true}
     await put('mp'+String(m.id).replace(/[^A-Za-z0-9_-]/g,''),o);have.add(m.id);n++}
   return n}
 document.addEventListener('visibilitychange',()=>{if(API&&document.visibilityState==='visible'&&Date.now()-lastLoad>30e3){flush();apiLoad()}if(document.visibilityState==='visible'&&cfg.mp&&cfg.mp.on&&!LOCAL&&Date.now()-MPS.last>15*60e3)syncMP(false)});
@@ -610,6 +654,7 @@ document.addEventListener('click',e=>{const t=e.target;
     const ac=t.closest('[data-acc]');if(ac&&!t.closest('#sh')&&!t.closest('#rec')){go('cuenta-'+ac.dataset.acc);return}return}
   const id=k.dataset.id,p=k.closest('.shp');
   switch(a){
+  case 'upay':{const d={...docs.get(id)};if(d&&d.kind){d.acc=k.dataset.m;const ac=accById(d.acc);d.payType=ac&&/efectivo/i.test((ac.type||'')+' '+ac.name)?'Efectivo':'Mercado Pago (dinero en cuenta)';delete d.askPay;put(id,d).then(()=>{render();toast('Listo: pagado con '+(ac?ac.name:''))})}break}
   case 'newacc':openAccForm();break;case 'editacc':openAccForm(accById(id));break;case 'accsave':saveAcc(p);break;
   case 'accdel':armed(k,()=>{cfg.accounts=cfg.accounts.filter(x=>x.id!==p.dataset.id);putCfg();closeSheet();go('panel')});break;
   case 'onbgo':{const acc=[];$$('[id^=os]').forEach((inp,i)=>{if(!$('#ob'+i).checked)return;const v=pNum(inp.value);acc.push({id:rid('a'),name:inp.dataset.n,type:inp.dataset.t,cur:inp.dataset.c,color:inp.dataset.col,init:isNaN(v)?0:v,archived:false})});if(!acc.length){toast('Elegí al menos una cuenta');return}cfg.accounts=acc;putCfg();toast('¡Listo! Ya podés cargar registros');break}
