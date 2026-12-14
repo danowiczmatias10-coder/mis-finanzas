@@ -517,17 +517,26 @@ async function widget(d) {
   const fam = config.widgetFamily || "medium";
   const W = new ListWidget(); W.backgroundColor = new Color("#000000"); W.setPadding(12, 14, 12, 14);
   W.refreshAfterDate = new Date(Date.now() + 15 * 60 * 1000);
+  if (fam === "small") {
+    W.url = abrir("cat=menu"); W.setPadding(14, 14, 14, 14);
+    const t = W.addStack(); t.centerAlignContent(); txt(t, "Finanzas", 13, gris, true); t.addSpacer();
+    W.addSpacer();
+    const fila = W.addStack(); fila.addSpacer();
+    const c = fila.addStack(); c.size = new Size(64, 64); c.cornerRadius = 32; c.backgroundColor = azul; c.centerAlignContent();
+    const pl = c.addImage(SFSymbol.named("plus").image); pl.imageSize = new Size(30, 30); pl.tintColor = Color.white();
+    fila.addSpacer();
+    W.addSpacer();
+    const b = W.addStack(); b.addSpacer(); txt(b, "Agregar gasto", 14, Color.white(), true); b.addSpacer();
+    if (d) { const h = W.addStack(); h.addSpacer(); txt(h, "Hoy " + plata(d.hoy), 11, gris); h.addSpacer(); }
+    return W;
+  }
   const top = W.addStack(); top.centerAlignContent();
   const l = top.addStack(); l.layoutVertically(); l.url = APP;
-  txt(l, "HOY GASTASTE", 10, gris, true); txt(l, d ? plata(d.hoy) : "—", fam === "small" ? 22 : 20, Color.white(), true);
+  txt(l, "HOY GASTASTE", 10, gris, true); txt(l, d ? plata(d.hoy) : "—", 20, Color.white(), true);
   top.addSpacer();
-  if (d && fam !== "small") { const r = top.addStack(); r.layoutVertically(); r.url = APP; txt(r, (d.mes || "Mes").toUpperCase(), 10, gris, true); txt(r, plata(d.gastoMes), 14, rojo, true); }
+  if (d) { const r = top.addStack(); r.layoutVertically(); r.url = APP; txt(r, (d.mes || "Mes").toUpperCase(), 10, gris, true); txt(r, plata(d.gastoMes), 14, rojo, true); }
   W.addSpacer(8);
-  if (fam === "small") {
-    W.url = abrir("cat=menu");
-    const b = W.addStack(); b.backgroundColor = azul; b.cornerRadius = 14; b.setPadding(10, 10, 10, 10); b.addSpacer();
-    txt(b, "+ Gasto", 17, Color.white(), true); b.addSpacer();
-  } else {
+  {
     const items = ((d && d.rapidos) || []).slice(0, 5).concat([{ id: "menu", nombre: "Otro", icono: "" }]);
     const filas = fam === "large" ? 3 : 2, porFila = fam === "large" ? 2 : 3;
     for (let f = 0; f < filas; f++) {
@@ -545,7 +554,7 @@ async function widget(d) {
     }
   }
   W.addSpacer();
-  if (d && d.pendientes && fam !== "small") txt(W, d.pendientes + " para revisar en la app", 10, new Color("#ff9f0a"), true);
+  if (d && d.pendientes) txt(W, d.pendientes + " para revisar en la app", 10, new Color("#ff9f0a"), true);
   return W;
 }
 
@@ -583,7 +592,7 @@ else { const w = await widget(await datos()); await w.presentMedium(); }
 Script.complete();
 `}
 function openWidget(){if(!API){sheet('Widget',`<div class="help"><p>El widget lee tus datos desde tu planilla de Google, así que funciona con la versión de la app que abriste desde tu link de GitHub (Finanzas → Ver el link de mi app).</p><p>Abrí esa versión y volvé a esta opción.</p></div>`);return}
-  sheet('Widget para cargar gastos',`<div class="help"><p>El widget muestra lo que gastaste hoy y botones con tus categorías más usadas. Tocás una, ponés el monto, elegís <b>Mercado Pago</b> o <b>Efectivo</b> y listo.</p><ol><li>Tocá <b>Copiar script del widget</b>.</li><li>Abrí <b>Scriptable</b>. Si ya tenías el script "Finanzas", abrilo, borrá todo y pegá. Si no, tocá <b>+</b>, pegá y llamalo "Finanzas" arriba. Tocá Listo.</li><li>En la pantalla de inicio mantené apretado un espacio vacío → <b>Editar → Agregar widget</b> → <b>Scriptable</b> → tamaño <b>mediano</b> → Agregar.</li><li>Mantené apretado el widget → <b>Editar widget</b> → en <b>Script</b> elegí "Finanzas".</li></ol><p>Si ya tenías el widget puesto, alcanza con el paso 2.</p></div><button class="save ok" data-a="wcopy">Copiar script del widget</button>`)}
+  sheet('Widget para cargar gastos',`<div class="help"><p>Tocás el widget, elegís la categoría, ponés el monto y si fue con <b>Mercado Pago</b> o <b>Efectivo</b>. Listo.</p><ol><li>Tocá <b>Copiar script del widget</b>.</li><li>Abrí <b>Scriptable</b>. Si ya tenías el script "Finanzas", abrilo, borrá todo y pegá. Si no, tocá <b>+</b>, pegá y llamalo "Finanzas" arriba. Tocá Listo.</li><li>En la pantalla de inicio mantené apretado un espacio vacío → <b>Editar → Agregar widget</b> → <b>Scriptable</b> → elegí el tamaño: el <b>chico</b> es un botón grande de <b>+ Agregar gasto</b>; el <b>mediano</b> trae botones por categoría → Agregar.</li><li>Mantené apretado el widget → <b>Editar widget</b> → en <b>Script</b> elegí "Finanzas".</li></ol><p>Si ya tenías el widget puesto, alcanza con el paso 2.</p></div><button class="save ok" data-a="wcopy">Copiar script del widget</button>`)}
 function openAtajos(){if(!API){sheet('Atajos del iPhone',`<div class="help"><p>Los atajos le mandan los gastos a tu planilla de Google, así que se configuran desde tu versión propia de la app (la que abriste con tu link de GitHub).</p></div>`);return}
   sheet('Atajos del iPhone',`<div class="help"><p>En los atajos vas a necesitar dos datos. Copialos de acá cuando el paso a paso lo pida:</p></div><div class="btnrow"><button class="save ok" data-a="curl">Copiar dirección</button><button class="save ok" data-a="ckey">Copiar clave</button></div><div class="help"><p><b>Gasto rápido:</b> te pide monto y a quién, y lo guarda solo.</p><p><b>Guardar comprobante:</b> desde "Compartir comprobante" en Mercado Pago, lee el monto y a quién le pagaste.</p><p><b>Automatización:</b> al cerrar Mercado Pago te pregunta si pagaste algo.</p><p>Lo que guardes así aparece en la app la próxima vez que la abras. Si la categoría no es obvia, queda en Para revisar.</p></div>`)}
 function openInstall(){sheet('Tenerla en el iPhone',API?`<div class="help"><p>Ya estás usando tu versión propia: los datos viven en tu planilla de Google y la app no depende de Claude.</p><p>Si todavía no la agregaste: en <b>Safari</b> tocá <b>Compartir → Agregar a inicio</b> y poné "Finanzas".</p><p>Para el widget, andá a <b>Más → Widget para la pantalla de inicio</b>.</p></div>`:`<div class="help"><p>Esta es la versión que vive en Claude. Para tener tu app propia (sin depender de Claude) y el widget, seguí el paso a paso: GitHub + tu planilla de Google.</p><p>Antes de pasarte, usá <b>Más → Copia de seguridad → Copiar todos mis datos</b> y después restaurala en la app nueva.</p></div>`)}
@@ -604,9 +613,31 @@ async function syncMP(manual){if(!cfg.mp||!cfg.mp.on){if(manual)openMP();return}
   catch(e){MPS.err=mpErr(e);if(manual)toast(MPS.err)}finally{MPS.busy=false;render()}}
 function cashAcc(){return activeAccs().find(a=>/efectivo/i.test((a.type||'')+' '+a.name))}
 function mpAcc(){return accById(cfg.mp&&cfg.mp.acc)||activeAccs().find(a=>/mercado/i.test(a.name)&&!/ahorro/i.test(a.name))}
+const isCash=a=>!!a&&/efectivo/i.test((a.type||'')+' '+a.name);
+function uberTxt(t){const h=(t.uber&&t.uber.inicio?t.uber.inicio:t.dt||'').slice(11,16);const d=t.date===today()?'Hoy':esc(+t.date.slice(8)+' '+MES[+t.date.slice(5,7)-1]);const tot=t.split?t.split.total:(t.uber&&t.uber.total)||t.amount;return `${d}${h?' a las '+esc(h):''} · ${esc(sMoney(tot,'ARS'))}${t.payee?' · '+esc(t.payee):''}`}
 function payCard(){const q=txs.filter(t=>t.askPay).slice(0,3);if(!q.length)return '';const ef=cashAcc(),mp=mpAcc();
-  return q.map(t=>{const h=(t.uber&&t.uber.inicio?t.uber.inicio:t.dt||'').slice(11,16);const d=t.date===today()?'hoy':esc(+t.date.slice(8)+' '+MES[+t.date.slice(5,7)-1]);
-  return `<section class="card ask"><h2>¿Cómo pagaste el Uber?</h2><p class="note" style="margin:4px 0 12px;padding:0">${d}${h?' a las '+esc(h):''} · ${esc(sMoney(t.amount,'ARS'))}${t.payee?' · '+esc(t.payee):''}</p><div class="btnrow" style="padding:0">${ef?`<button class="save${t.acc===ef.id?' ok':''}" data-a="upay" data-id="${esc(t.id)}" data-m="${esc(ef.id)}">Efectivo</button>`:''}${mp?`<button class="save${t.acc===mp.id?' ok':''}" data-a="upay" data-id="${esc(t.id)}" data-m="${esc(mp.id)}">Mercado Pago</button>`:''}</div></section>`}).join('')}
+  return q.map(t=>`<section class="card ask"><h2>Te llegó un recibo de Uber</h2><p class="note" style="margin:4px 0 12px;padding:0">${uberTxt(t)}</p><p style="margin:0 0 10px;font-weight:600">¿Cómo lo pagaste?</p><div class="btnrow" style="padding:0">${ef?`<button class="save" data-a="upay" data-id="${esc(t.id)}" data-m="${esc(ef.id)}">Efectivo</button>`:''}${mp?`<button class="save" data-a="upay" data-id="${esc(t.id)}" data-m="${esc(mp.id)}">Mercado Pago</button>`:''}</div><button class="more" style="margin-top:12px" data-a="usplit" data-id="${esc(t.id)}">Lo dividí con alguien</button></section>`).join('')}
+function openUber(t,pay){const accs=[cashAcc(),mpAcc()].filter(Boolean);const tot=t.split?t.split.total:(t.uber&&t.uber.total)||t.amount;const sp=t.split||null;
+  const segA=(id,sel)=>`<div class="seg" id="${id}">${accs.map(a=>`<button data-v="${esc(a.id)}" aria-pressed="${a.id===sel}">${esc(a.name)}</button>`).join('')}</div>`;
+  const p=sheet('Viaje en Uber',`<p class="note" style="padding:0 20px;margin-top:0">${uberTxt(t)}</p><div class="fld"><span>¿Cómo lo pagaste?</span></div>${segA('upm',pay||(!t.askPay?t.acc:''))}
+  <div class="fld"><span>¿Alguien te pasó plata por este viaje?</span></div><div class="seg" id="ups"><button data-v="0" aria-pressed="${!sp}">No</button><button data-v="1" aria-pressed="${!!sp}">Sí</button></div>
+  <div id="upx" ${sp?'':'hidden'}><div class="fld"><span>¿Cuánto te pasaron en total?</span><input id="upa" inputmode="decimal" placeholder="La mitad sería ${esc(fmtIn(Math.round(tot/2)))}" value="${sp?esc(fmtIn(sp.reint)):''}"></div><div class="fld"><span>¿Quién? (opcional)</span><input id="upq" placeholder="Ej: Juan" value="${sp?esc(sp.quien||''):''}"></div><div class="fld"><span>¿Por dónde te lo pasaron?</span></div>${segA('upr',sp?sp.acc:(mpAcc()||{}).id)}</div>
+  <p class="note" id="upn" style="padding:0 20px"></p><button class="save ok" data-a="usave">Guardar</button>`);
+  p.dataset.id=t.id;p.dataset.tot=tot;
+  const val=id=>{const x=$('#'+id+' [aria-pressed=true]',p);return x?x.dataset.v:''};
+  const upd=()=>{const r=pNum($('#upa',p).value);$('#upn',p).textContent=val('ups')==='1'&&r>0&&r<tot?'Tu parte: '+sMoney(tot-r,'ARS'):''};
+  ['upm','ups','upr'].forEach(id=>$$('#'+id+' button',p).forEach(x=>x.onclick=()=>{$$('#'+id+' button',p).forEach(y=>y.setAttribute('aria-pressed',y===x));if(id==='ups')$('#upx',p).hidden=x.dataset.v!=='1';upd()}));
+  $('#upa',p).oninput=upd;upd()}
+async function saveUber(p){const id=p.dataset.id,tot=+p.dataset.tot;const d={...docs.get(id)};if(!d||!d.kind)return closeSheet();
+  const val=k=>{const x=$('#'+k+' [aria-pressed=true]',p);return x?x.dataset.v:''};const acc=val('upm');if(!acc){toast('Elegí cómo lo pagaste');return}
+  const ac=accById(acc);d.acc=acc;d.payType=isCash(ac)?'Efectivo':'Mercado Pago (dinero en cuenta)';delete d.askPay;
+  const base=String(d.note||'').split(' · Dividido')[0];const sid='sp'+id;
+  if(val('ups')==='1'){const r=pNum($('#upa',p).value);if(!(r>0)||r>=tot){toast('Poné cuánto te pasaron (menos que el total del viaje)');return}
+    const q=$('#upq',p).value.trim(),ra=val('upr')||acc;d.amount=Math.round((tot-r)*100)/100;d.split={total:tot,reint:r,quien:q,acc:ra};d.note=base+' · Dividido: total '+sMoney(tot,'ARS')+', '+(q||'te')+' pasó '+sMoney(r,'ARS');
+    if(ra!==acc)await put(sid,{kind:'tx',type:'transfer',amount:r,acc,to:ra,dt:d.dt,date:d.date,cat:'',payee:q,note:'Parte del Uber'+(q?' que te pasó '+q:'')+' (llegó a '+((accById(ra)||{}).name||'')+')',place:'',tags:[],payType:'',status:'registrado',src:'uber',ts:Date.now()});
+    else if(docs.get(sid))del(sid)}
+  else{d.amount=tot;delete d.split;d.note=base;if(docs.get(sid))del(sid)}
+  await put(id,d);closeSheet();render();toast(d.split?'Guardado: tu parte fue '+sMoney(d.amount,'ARS'):'Guardado')}
 async function importMP(data){const acc=cfg.mp.acc;if(!accById(acc))return 0;const since=cfg.mp.since||'';const skip=new Set(cfg.mp.skip||[]);const have=new Set(txs.map(t=>t.mpId).filter(Boolean));let n=0;
   for(const m of (data.movimientos||[])){if(!m||!m.id||!m.dt||m.dt<since||have.has(m.id)||skip.has(m.id)||!m.monto)continue;
     const type=m.monto<0?'gasto':'ingreso',amount=Math.round(Math.abs(m.monto)*100)/100;
@@ -618,7 +649,7 @@ async function importMP(data){const acc=cfg.mp.acc;if(!accById(acc))return 0;con
     const note=m.uber?('Viaje en Uber'+(m.uber.inicio?' de las '+m.uber.inicio.slice(11,16):'')):(m.rubro?String(m.rubro):'');
     const o={kind:'tx',type,amount,acc,dt:m.dt,date:m.dt.slice(0,10),cat,payee:nm||(cid?'Cuenta MP '+cid:'Mercado Pago'),note,place:'',tags:[],payType:/pos|qr/i.test(m.op||'')?'QR':'Mercado Pago (dinero en cuenta)',status:cat?'registrado':'pendiente',src:'mp',mpId:m.id,ts:Date.now()};
     if(cid)o.cid=cid;if(m.uber)o.uber=m.uber;
-    if(m.uber&&!m.op){const ef=cashAcc();if(m.uber.efectivo&&ef){o.acc=ef.id;o.payType='Efectivo'}o.askPay=true}
+    if(m.uber&&!m.op){o.askPay=true;o.payType=''}
     await put('mp'+String(m.id).replace(/[^A-Za-z0-9_-]/g,''),o);have.add(m.id);n++}
   return n}
 document.addEventListener('visibilitychange',()=>{if(API&&document.visibilityState==='visible'&&Date.now()-lastLoad>30e3){flush();apiLoad()}if(document.visibilityState==='visible'&&cfg.mp&&cfg.mp.on&&!LOCAL&&Date.now()-MPS.last>15*60e3)syncMP(false)});
@@ -654,7 +685,9 @@ document.addEventListener('click',e=>{const t=e.target;
     const ac=t.closest('[data-acc]');if(ac&&!t.closest('#sh')&&!t.closest('#rec')){go('cuenta-'+ac.dataset.acc);return}return}
   const id=k.dataset.id,p=k.closest('.shp');
   switch(a){
-  case 'upay':{const d={...docs.get(id)};if(d&&d.kind){d.acc=k.dataset.m;const ac=accById(d.acc);d.payType=ac&&/efectivo/i.test((ac.type||'')+' '+ac.name)?'Efectivo':'Mercado Pago (dinero en cuenta)';delete d.askPay;put(id,d).then(()=>{render();toast('Listo: pagado con '+(ac?ac.name:''))})}break}
+  case 'upay':{const d={...docs.get(id)};if(d&&d.kind){d.acc=k.dataset.m;const ac=accById(d.acc);d.payType=isCash(ac)?'Efectivo':'Mercado Pago (dinero en cuenta)';delete d.askPay;put(id,d).then(()=>{render();toast('Listo: pagado con '+(ac?ac.name:''))})}break}
+  case 'usplit':{const x=txs.find(z=>z.id===id);if(x)openUber(x);break}
+  case 'usave':saveUber(p);break;
   case 'newacc':openAccForm();break;case 'editacc':openAccForm(accById(id));break;case 'accsave':saveAcc(p);break;
   case 'accdel':armed(k,()=>{cfg.accounts=cfg.accounts.filter(x=>x.id!==p.dataset.id);putCfg();closeSheet();go('panel')});break;
   case 'onbgo':{const acc=[];$$('[id^=os]').forEach((inp,i)=>{if(!$('#ob'+i).checked)return;const v=pNum(inp.value);acc.push({id:rid('a'),name:inp.dataset.n,type:inp.dataset.t,cur:inp.dataset.c,color:inp.dataset.col,init:isNaN(v)?0:v,archived:false})});if(!acc.length){toast('Elegí al menos una cuenta');return}cfg.accounts=acc;putCfg();toast('¡Listo! Ya podés cargar registros');break}
