@@ -516,16 +516,19 @@ async function widget(d) {
   const fam = config.widgetFamily || "medium";
   const W = new ListWidget(); W.backgroundColor = new Color("#000000"); W.setPadding(12, 14, 12, 14);
   W.refreshAfterDate = new Date(Date.now() + 15 * 60 * 1000);
+  const VOZ = "shortcuts://run-shortcut?name=" + encodeURIComponent("Gasto por voz");
+  const esVoz = /voz|mic|audio/i.test(String(args.widgetParameter || ""));
   if (fam === "small") {
-    W.url = abrir(""); W.setPadding(14, 14, 14, 14);
+    W.url = esVoz ? VOZ : abrir(""); W.setPadding(14, 14, 14, 14);
     const t = W.addStack(); t.centerAlignContent(); txt(t, "Finanzas", 13, gris, true); t.addSpacer();
     W.addSpacer();
     const fila = W.addStack(); fila.addSpacer();
     const c = fila.addStack(); c.size = new Size(64, 64); c.cornerRadius = 32; c.backgroundColor = azul; c.centerAlignContent();
-    const pl = c.addImage(SFSymbol.named("plus").image); pl.imageSize = new Size(30, 30); pl.tintColor = Color.white();
+    if (esVoz) c.backgroundColor = new Color("#bf5af2");
+    const pl = c.addImage(SFSymbol.named(esVoz ? "mic.fill" : "plus").image); pl.imageSize = new Size(esVoz ? 26 : 30, esVoz ? 26 : 30); pl.tintColor = Color.white();
     fila.addSpacer();
     W.addSpacer();
-    const b = W.addStack(); b.addSpacer(); txt(b, "Agregar gasto", 14, Color.white(), true); b.addSpacer();
+    const b = W.addStack(); b.addSpacer(); txt(b, esVoz ? "Decir gasto" : "Agregar gasto", 14, Color.white(), true); b.addSpacer();
     if (d) { const h = W.addStack(); h.addSpacer(); txt(h, "Hoy " + plata(d.hoy), 11, gris); h.addSpacer(); }
     return W;
   }
@@ -536,13 +539,13 @@ async function widget(d) {
   if (d) { const r = top.addStack(); r.layoutVertically(); r.url = APP; txt(r, (d.mes || "Mes").toUpperCase(), 10, gris, true); txt(r, plata(d.gastoMes), 14, rojo, true); }
   W.addSpacer(8);
   {
-    const items = ((d && d.rapidos) || []).slice(0, 5).concat([{ id: "menu", nombre: "Otro", icono: "" }]);
+    const items = ((d && d.rapidos) || []).slice(0, 4).concat([{ id: "menu", nombre: "Otro", icono: "" }, { id: "voz", nombre: "Voz", icono: "" }]);
     const filas = fam === "large" ? 3 : 2, porFila = fam === "large" ? 2 : 3;
     for (let f = 0; f < filas; f++) {
       const fila = W.addStack(); fila.spacing = 6;
       items.slice(f * porFila, f * porFila + porFila).forEach(it => {
-        const b = fila.addStack(); b.backgroundColor = it.id === "menu" ? azul : boton; b.cornerRadius = 12; b.setPadding(8, 8, 8, 8); b.centerAlignContent(); b.url = abrir(it.id === "menu" ? "" : it.id);
-        if (it.id === "menu") txt(b, "+", 15, Color.white(), true); else { const im = b.addImage(simbolo(it.icono).image); im.imageSize = new Size(14, 14); im.tintColor = Color.white(); }
+        const b = fila.addStack(); b.backgroundColor = it.id === "menu" ? azul : it.id === "voz" ? new Color("#bf5af2") : boton; b.cornerRadius = 12; b.setPadding(8, 8, 8, 8); b.centerAlignContent(); b.url = it.id === "voz" ? VOZ : abrir(it.id === "menu" ? "" : it.id);
+        if (it.id === "menu") txt(b, "+", 15, Color.white(), true); else { const im = b.addImage((it.id === "voz" ? SFSymbol.named("mic.fill") : simbolo(it.icono)).image); im.imageSize = new Size(14, 14); im.tintColor = Color.white(); }
         b.addSpacer(5); txt(b, it.nombre, 12, Color.white(), true); b.addSpacer();
       });
       if (f < filas - 1) W.addSpacer(6);
@@ -563,7 +566,7 @@ else { const w = await widget(await datos()); await w.presentSmall(); }
 Script.complete();
 `}
 function openWidget(){if(!API){sheet('Widget',`<div class="help"><p>El widget lee tus datos desde tu planilla de Google, así que funciona con la versión de la app que abriste desde tu link de GitHub (Finanzas → Ver el link de mi app).</p><p>Abrí esa versión y volvé a esta opción.</p></div>`);return}
-  sheet('Widget para cargar gastos',`<div class="help"><p>Tocás el widget y se abre la app directo en <b>agregar gasto</b>. En el mediano, cada botón ya trae la categoría puesta.</p><ol><li>Tocá <b>Copiar script del widget</b>.</li><li>Abrí <b>Scriptable</b>. Si ya tenías el script "Finanzas", abrilo, borrá todo y pegá. Si no, tocá <b>+</b>, pegá y llamalo "Finanzas" arriba. Tocá Listo.</li><li>En la pantalla de inicio mantené apretado un espacio vacío → <b>Editar → Agregar widget</b> → <b>Scriptable</b> → elegí el tamaño: el <b>chico</b> es un botón grande de <b>+ Agregar gasto</b>; el <b>mediano</b> trae botones por categoría → Agregar.</li><li>Mantené apretado el widget → <b>Editar widget</b> → en <b>Script</b> elegí "Finanzas".</li></ol><p>Si ya tenías el widget puesto, alcanza con el paso 2.</p></div><button class="save ok" data-a="wcopy">Copiar script del widget</button>`)}
+  sheet('Widget para cargar gastos',`<div class="help"><p>Tocás el widget y se abre la app directo en <b>agregar gasto</b>. En el mediano, cada botón ya trae la categoría puesta.</p><ol><li>Tocá <b>Copiar script del widget</b>.</li><li>Abrí <b>Scriptable</b>. Si ya tenías el script "Finanzas", abrilo, borrá todo y pegá. Si no, tocá <b>+</b>, pegá y llamalo "Finanzas" arriba. Tocá Listo.</li><li>En la pantalla de inicio mantené apretado un espacio vacío → <b>Editar → Agregar widget</b> → <b>Scriptable</b> → elegí el tamaño: el <b>chico</b> es un botón grande de <b>+ Agregar gasto</b>; el <b>mediano</b> trae botones por categoría → Agregar.</li><li>Mantené apretado el widget → <b>Editar widget</b> → en <b>Script</b> elegí "Finanzas".</li></ol><p>Si ya tenías el widget puesto, alcanza con el paso 2.</p><p><b>Widget de voz 🎤:</b> agregá otro widget chico de Scriptable, en <b>Editar widget</b> elegí "Finanzas" y en <b>Parameter</b> escribí <b>voz</b>. Necesita el atajo "Gasto por voz".</p></div><button class="save ok" data-a="wcopy">Copiar script del widget</button>`)}
 function openAtajos(){if(!API){sheet('Atajos del iPhone',`<div class="help"><p>Los atajos le mandan los gastos a tu planilla de Google, así que se configuran desde tu versión propia de la app (la que abriste con tu link de GitHub).</p></div>`);return}
   sheet('Atajos del iPhone',`<div class="help"><p>En los atajos vas a necesitar dos datos. Copialos de acá cuando el paso a paso lo pida:</p></div><div class="btnrow"><button class="save ok" data-a="curl">Copiar dirección</button><button class="save ok" data-a="ckey">Copiar clave</button></div><div class="help"><p><b>Gasto rápido:</b> te pide monto y a quién, y lo guarda solo.</p><p><b>Guardar comprobante:</b> desde "Compartir comprobante" en Mercado Pago, lee el monto y a quién le pagaste.</p><p><b>Automatización:</b> al cerrar Mercado Pago te pregunta si pagaste algo.</p><p>Lo que guardes así aparece en la app la próxima vez que la abras. Si la categoría no es obvia, queda en Para revisar.</p></div>`)}
 function openInstall(){sheet('Tenerla en el iPhone',API?`<div class="help"><p>Ya estás usando tu versión propia: los datos viven en tu planilla de Google y la app no depende de Claude.</p><p>Si todavía no la agregaste: en <b>Safari</b> tocá <b>Compartir → Agregar a inicio</b> y poné "Finanzas".</p><p>Para el widget, andá a <b>Más → Widget para la pantalla de inicio</b>.</p></div>`:`<div class="help"><p>Esta es la versión que vive en Claude. Para tener tu app propia (sin depender de Claude) y el widget, seguí el paso a paso: GitHub + tu planilla de Google.</p><p>Antes de pasarte, usá <b>Más → Copia de seguridad → Copiar todos mis datos</b> y después restaurala en la app nueva.</p></div>`)}
